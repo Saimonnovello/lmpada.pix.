@@ -1,0 +1,6 @@
+{
+  "name": "lampada-nova",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Lâmpada que só acende depois de um Pix de R$ 0,99 (Mercado Pago)"
+}

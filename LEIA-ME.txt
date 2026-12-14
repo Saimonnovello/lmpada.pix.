@@ -1,0 +1,20 @@
+LÂMPADA PIX - como publicar
+
+Arquivos (precisam ficar assim na raiz do repositório, tudo em minúsculas):
+  index.html
+  package.json
+  api/criar.js
+  api/status.js
+
+1) GitHub: crie um repositório NOVO, vazio. Clique em "uploading an existing file"
+   e arraste o CONTEÚDO desta pasta (index.html, package.json e a pasta api).
+   Confira na página do repositório: a pasta "api" aparece com criar.js e status.js dentro.
+2) Vercel: Add New > Project > importe o repositório novo.
+   Antes de clicar em Deploy, abra Environment Variables e adicione:
+     MP_ACCESS_TOKEN  = (Access Token de produção do Mercado Pago, começa com APP_USR-)
+     PAYER_EMAIL      = (opcional) um e-mail seu
+3) Deploy. Depois abra  SEU-ENDERECO.vercel.app/api/criar
+   Deve aparecer:  {"ok":true,"credencial":true}
+   - credencial false = falta o token (adicione e faça Redeploy)
+   - 404 = a pasta api não foi publicada
+4) Abra a lâmpada, toque nela e pague R$ 0,99 para testar.

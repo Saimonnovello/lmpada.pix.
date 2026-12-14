@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lâmpada paga</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="google" content="notranslate">
+<style>
+:root{color-scheme:dark;--bg:#0b0618;--fg:#f5f0ff;--card:#171030;--muted:#a79bd0;--ok:#39ff88;--glass:#1a1233}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(circle at 50% 35%,#2a0f4d 0,var(--bg) 65%);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);box-sizing:border-box}
+body::before{content:"";position:fixed;inset:0;z-index:-1;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 38%,#ff2bd688 0,transparent 45%),radial-gradient(circle at 15% 85%,#00f0ff66 0,transparent 45%),radial-gradient(circle at 85% 80%,#b6ff0055 0,transparent 45%);animation:hue 6s linear infinite}
+body.on::before{opacity:1}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+#lamp{cursor:pointer;width:min(60vw,220px);height:auto;-webkit-tap-highlight-color:transparent}
+#bulb{fill:var(--glass);stroke:#00f0ff;transition:fill .5s;filter:drop-shadow(0 0 6px #00f0ff) drop-shadow(0 0 16px #ff2bd6);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{filter:drop-shadow(0 0 10px #ff2bd6) drop-shadow(0 0 26px #00f0ff)}}
+body.on #bulb{stroke:#fff;animation:neon 4s linear infinite}
+@keyframes neon{0%,100%{fill:#ffd1f5;filter:drop-shadow(0 0 30px #ff2bd6) drop-shadow(0 0 70px #ff2bd6)}33%{fill:#c8fbff;filter:drop-shadow(0 0 30px #00f0ff) drop-shadow(0 0 70px #00f0ff)}66%{fill:#efffb0;filter:drop-shadow(0 0 30px #b6ff00) drop-shadow(0 0 70px #b6ff00)}}
+h1{font-size:1.3rem;margin:0;color:#fff;text-shadow:0 0 6px #ff2bd6,0 0 18px #ff2bd6,0 0 32px #00f0ff;letter-spacing:.08em;text-transform:uppercase}
+p{margin:0;color:var(--muted)}
+#status{font-weight:600;color:var(--fg)}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#overlay.show{display:flex}
+.card{background:var(--card);border-radius:18px;padding:20px;max-width:340px;width:100%;max-height:94vh;overflow:auto;box-sizing:border-box;border:1px solid #00f0ff;box-shadow:0 0 24px #00f0ff66,0 0 60px #ff2bd644}
+.card h2{margin:0 0 4px;font-size:1.1rem}
+.price{font-size:1.9rem;font-weight:800;color:#b6ff00;text-shadow:0 0 12px #b6ff00;margin:4px 0}
+#qr{width:180px;height:180px;margin:8px auto;background:#fff;padding:8px;border-radius:10px;display:block;box-sizing:content-box}
+.rotulo{margin-top:6px;font-size:.85rem}
+#codigo{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:.7rem;padding:10px;margin-top:6px;border-radius:10px;border:1px solid #00f0ff66;background:var(--bg);color:var(--fg);resize:none;word-break:break-all}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;width:100%;cursor:pointer;margin-top:8px}
+.pay{background:linear-gradient(90deg,#ff2bd6,#00f0ff);color:#0b0618;font-weight:700;box-shadow:0 0 18px #ff2bd688}
+.cancel{background:transparent;color:var(--muted)}
+.ok{color:var(--ok);font-weight:700}
+#aguardo{margin-top:10px;font-size:.9rem}
+</style>
+</head>
+<body>
+<svg id="lamp" viewBox="0 0 120 180" role="button" aria-label="Lâmpada">
+  <path id="bulb" d="M60 10C32 10 14 32 14 56c0 18 9 28 17 38 5 6 7 12 7 20v6h44v-6c0-8 2-14 7-20 8-10 17-20 17-38C106 32 88 10 60 10z" stroke-width="3"/>
+  <path d="M48 70l12 24 12-24" fill="none" stroke="#ff2bd6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="38" y="124" width="44" height="12" rx="3" fill="#00f0ff"/>
+  <rect x="42" y="138" width="36" height="12" rx="3" fill="#b6ff00"/>
+  <rect x="50" y="152" width="20" height="10" rx="4" fill="#ff2bd6"/>
+</svg>
+<h1>Lâmpada paga</h1>
+<p id="status">Toque na lâmpada para acender</p>
+
+<div id="overlay"><div class="card" id="card"></div></div>
+
+<script>
+const DURACAO = 30; // segundos de luz por pagamento
+let apagaTimer = null, poll = null;
+const $ = id => document.getElementById(id);
+
+function abrir(html){ $("card").innerHTML = html; $("overlay").classList.add("show"); }
+function fechar(){ clearInterval(poll); poll = null; $("overlay").classList.remove("show"); }
+
+function telaErro(titulo, msg){
+  abrir('<h2>' + titulo + '</h2><p id="msgerro"></p><button class="pay" id="tentar">Tentar de novo</button><button class="cancel" id="fecha">Fechar</button>');
+  $("msgerro").textContent = msg;
+  $("tentar").onclick = pedirPagamento;
+  $("fecha").onclick = fechar;
+}
+
+async function pedirPagamento(){
+  abrir('<h2>Gerando seu Pix…</h2><p>Aguarde um instante</p>');
+  try{
+    const r = await fetch("/api/criar", { method: "POST" });
+    let d = {};
+    try{ d = await r.json(); }catch(e){}
+    if(r.status === 404) return telaErro("Servidor não encontrado", "A pasta api não foi publicada (erro 404).");
+    if(!r.ok || !d.qr_code){
+      return telaErro("Não deu certo", (d.erro || "Erro " + r.status) + (d.detalhe ? " (" + d.detalhe + ")" : ""));
+    }
+    mostrarPix(d);
+  }catch(e){
+    telaErro("Sem conexão", "Verifique a internet e tente de novo.");
+  }
+}
+
+function mostrarPix(d){
+  abrir(`<h2>Pague para acender a lâmpada</h2>
+    <div class="price">R$ 0,99</div>
+    <img id="qr" alt="QR code do Pix">
+    <p class="rotulo">Ou use o Pix copia e cola:</p>
+    <textarea id="codigo" readonly rows="4" aria-label="Pix copia e cola"></textarea>
+    <button class="pay" id="copiar">Copiar código Pix</button>
+    <p id="aguardo">Aguardando pagamento…</p>
+    <button class="cancel" id="cancelar">Cancelar</button>`);
+  if(d.qr_code_base64) $("qr").src = "data:image/png;base64," + d.qr_code_base64; else $("qr").style.display = "none";
+  $("codigo").value = d.qr_code;
+  $("copiar").onclick = copiar;
+  $("cancelar").onclick = fechar;
+
+  const inicio = Date.now();
+  clearInterval(poll);
+  poll = setInterval(async () => {
+    if(Date.now() - inicio > 30*60*1000){ clearInterval(poll); poll = null; telaErro("Pix expirado", "Gere um novo Pix para tentar de novo."); return; }
+    try{
+      const r = await fetch("/api/status?id=" + encodeURIComponent(d.id), { cache: "no-store" });
+      const s = await r.json();
+      if(s.pago){ clearInterval(poll); poll = null; aprovado(); }
+      else if(["expired","canceled","cancelled","failed"].includes(s.status)){
+        clearInterval(poll); poll = null; telaErro("Pix não concluído", "Gere um novo Pix para tentar de novo.");
+      }
+    }catch(e){ /* tenta de novo no próximo ciclo */ }
+  }, 3000);
+}
+
+async function copiar(){
+  const campo = $("codigo");
+  try{ await navigator.clipboard.writeText(campo.value); }
+  catch(e){ campo.focus(); campo.select(); document.execCommand("copy"); }
+  $("copiar").textContent = "Código copiado ✓";
+}
+
+function aprovado(){
+  abrir('<h2 class="ok">Pagamento aprovado ✓</h2><p>R$ 0,99 recebido</p>');
+  setTimeout(() => { fechar(); acender(); }, 1200);
+}
+
+function acender(){
+  let t = DURACAO;
+  document.body.classList.add("on");
+  clearInterval(apagaTimer);
+  const tick = () => { $("status").textContent = "Acesa por mais " + t + "s"; };
+  tick();
+  apagaTimer = setInterval(() => {
+    t--;
+    if(t <= 0){
+      clearInterval(apagaTimer); apagaTimer = null;
+      document.body.classList.remove("on");
+      $("status").textContent = "Lâmpada apagada. Toque para pagar de novo";
+    } else tick();
+  }, 1000);
+}
+
+$("lamp").onclick = () => { if(!apagaTimer) pedirPagamento(); };
+</script>
+</body>
+</html>
